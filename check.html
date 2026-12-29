@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>英语发音校正与复读检测 v2</title>
+  <title>英语发音校正 & 复读检测 v3</title>
   <style>
     :root {
       --bg: #f4f7f6;
@@ -29,19 +29,10 @@
       line-height: 1.5;
       padding: 16px;
     }
-    .container { max-width: 740px; margin: 0 auto; }
+    .container { max-width: 760px; margin: 0 auto; }
     .header { text-align: center; margin-bottom: 14px; }
     .header h1 { font-size: 20px; font-weight: 700; color: var(--primary); }
     .header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
-    .warn-bar {
-      background: var(--warn-bg);
-      color: var(--warn);
-      border: 1px solid #f59e0b55;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12px;
-      margin-bottom: 12px;
-    }
     .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -195,8 +186,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .score-badge { font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+    .score-badge { font-size: 15px; font-weight: 800; padding: 3px 12px; border-radius: 999px; }
     .score-high { background: var(--ok-bg); color: var(--ok); }
     .score-mid { background: var(--warn-bg); color: var(--warn); }
     .score-low { background: var(--bad-bg); color: var(--bad); }
@@ -204,27 +197,34 @@
     .word-pill { padding: 3px 8px; border-radius: 6px; font-size: 15px; font-weight: 600; }
     .word-ok { background: var(--ok-bg); color: var(--ok); }
     .word-miss { background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
-    .word-extra { background: var(--warn-bg); color: var(--warn); }
     .spoken-text { font-size: 17px; font-weight: 600; color: var(--text); }
     .tip-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
     .hidden { display: none !important; }
     .copy-toast { font-size: 12px; color: var(--ok); display: none; }
+    .history-list { display: grid; gap: 6px; margin-top: 8px; }
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      gap: 10px;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <h1>英语发音校正 &amp; 复读检测 v2</h1>
-      <p>支持录音回听 · 识别兜底 · 减少无响应卡死</p>
-    </div>
-
-    <div class="warn-bar" id="protocolWarning">
-      当前为本地文件打开（<code>file://</code>），Chrome 可能每次都弹麦克风允许。建议部署到 HTTPS（如 Vercel）或用本地服务打开；下方也保留了“手动粘贴/输入识别结果”兜底。
+      <h1>英语发音校正 &amp; 复读检测 v3</h1>
+      <p>词序对齐打分 · 豆包转写接力 · 录音回听 · 历史记录</p>
     </div>
 
     <div class="tabs">
-      <button class="tab-btn active" id="tabRepeat" onclick="switchMode('repeat')">跟读纠音（复读指定句）</button>
-      <button class="tab-btn" id="tabFree" onclick="switchMode('free')">自由说（识别意思+完整书写）</button>
+      <button class="tab-btn active" id="tabRepeat" onclick="switchMode('repeat')">跟读纠音（复读打分）</button>
+      <button class="tab-btn" id="tabFree" onclick="switchMode('free')">自由说（规范书写+参考分）</button>
     </div>
 
     <div class="card">
@@ -250,7 +250,7 @@
           <div class="action-bar">
             <button class="btn btn-primary" onclick="speakText(document.getElementById('targetInput').value)">▶ 听标准发音</button>
             <button class="btn" onclick="toggleEditTarget()">✎ 修改/粘贴新句子</button>
-            <button class="btn" onclick="warmupMic()">🎤 预热麦克风（点一次）</button>
+            <button class="btn" onclick="warmupMic()">🎤 预热麦克风</button>
           </div>
           <div id="editTargetArea" class="hidden">
             <textarea id="targetInput" oninput="syncTargetDisplay()">We can customize the salt cave based on your room size.</textarea>
@@ -270,10 +270,10 @@
         <div class="target-box">
           <div class="target-label">自由说模式</div>
           <div style="font-size:14px;">
-            直接开口说英文，结束后显示：<b>听到的英文</b>、<b>完整规范书写</b>，并可回听你自己的录音。
+            直接开口说英文（或把豆包快转结果贴到下方兜底框），输出：<b>完整规范书写</b>、<b>匹配参考分</b>、<b>录音回听</b>。
           </div>
           <div class="action-bar">
-            <button class="btn" onclick="warmupMic()">🎤 预热麦克风（点一次）</button>
+            <button class="btn" onclick="warmupMic()">🎤 预热麦克风</button>
           </div>
         </div>
       </div>
@@ -283,15 +283,15 @@
           <span style="font-size:26px;">🎙️</span>
           <span id="micBtnText">点击开始说</span>
         </button>
-        <div class="mic-hint" id="micHint">点一下开始录音，说完再点一下结束（即使识别为空也会出结果卡并支持回听）</div>
+        <div class="mic-hint" id="micHint">浏览器识别较慢时，可直接用豆包转写后粘贴到下方“立即打分”</div>
         <div class="err-banner" id="errBanner"></div>
       </div>
 
       <div style="margin-top:12px;border-top:1px dashed var(--border);padding-top:10px;">
-        <div class="tip-note">语音识别没吐字时的兜底：直接输入/粘贴你刚才读的英文，点“立即评判”。</div>
+        <div class="tip-note">豆包/语音转写接力框：粘贴你刚才说出的英文，点“立即打分”。</div>
         <div style="display:flex;gap:8px;margin-top:6px;">
-          <input type="text" id="manualInput" style="margin-top:0;" placeholder="例如：We can customize the salt cave..." />
-          <button class="btn" style="white-space:nowrap;" onclick="evaluateSpeech(document.getElementById('manualInput').value.trim())">立即评判</button>
+          <input type="text" id="manualInput" style="margin-top:0;" placeholder="粘贴豆包识别出的英文，例如：We can customize the salt cave..." />
+          <button class="btn btn-primary" style="white-space:nowrap;" onclick="evaluateSpeech(document.getElementById('manualInput').value.trim())">立即打分</button>
         </div>
       </div>
     </div>
@@ -300,7 +300,7 @@
       <div class="result-grid">
         <div class="result-item" id="scoreBlock">
           <div class="result-title">
-            <span>发音匹配评判</span>
+            <span>发音匹配评判（词序对齐参考分，非声学打分）</span>
             <span class="score-badge score-high" id="scoreBadge">-- / 100</span>
           </div>
           <div id="scoreComment" style="font-size:14px;font-weight:600;"></div>
@@ -310,9 +310,7 @@
         <div class="result-item">
           <div class="result-title">
             <span>你的录音回听 &amp; 识别转写</span>
-            <div style="display:flex;gap:6px;">
-              <audio id="recordedAudio" controls style="height:28px;max-width:220px;"></audio>
-            </div>
+            <audio id="recordedAudio" controls style="height:28px;max-width:240px;"></audio>
           </div>
           <div class="spoken-text" id="spokenOutput">-</div>
         </div>
@@ -332,6 +330,16 @@
         </div>
       </div>
     </div>
+
+    <div class="card">
+      <div class="result-title">
+        <span>最近练习记录（本地保存）</span>
+        <button class="btn" style="padding:3px 8px;font-size:12px;" onclick="clearHistory()">清空</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="tip-note">暂无记录</div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -342,6 +350,7 @@
       { en: "We use high-purity edible salt for our salt rooms.", zh: "我们的盐疗房使用的是高纯度食用盐。" },
       { en: "Please send me your address so I can check the shipping cost.", zh: "请把地址发给我，我帮您核算运费。" }
     ];
+    const STORAGE_KEY = "haina_check_v3_history";
 
     let currentMode = 'repeat';
     let currentAccent = 'en-US';
@@ -357,15 +366,11 @@
     let lastScore = null;
     let stopTimer = null;
 
-    if (location.protocol !== 'file:') {
-      document.getElementById('protocolWarning').style.display = 'none';
-    }
+    renderHistory();
 
     async function warmupMic() {
       try {
-        if (!micStream) {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        }
+        if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const el = document.getElementById('micStatus');
         el.innerText = '麦克风已就绪';
         el.className = 'mic-status ok';
@@ -400,28 +405,20 @@
     }
 
     async function toggleRecording() {
-      if (isRecording) {
-        finishRecording();
-        return;
-      }
+      if (isRecording) { finishRecording(); return; }
       await warmupMic();
       if (!micStream) return;
-
       audioChunks = [];
       try {
         mediaRecorder = new MediaRecorder(micStream);
         mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
         mediaRecorder.start();
-      } catch (_) {
-        mediaRecorder = null;
-      }
-
+      } catch (_) { mediaRecorder = null; }
       isRecording = true;
       document.getElementById('micBtn').classList.add('recording');
-      document.getElementById('micBtnText').innerText = '结束并出结果';
-      document.getElementById('micHint').innerText = '正在录音…说完点一下按钮结束';
+      document.getElementById('micBtnText').innerText = '结束并出分';
+      document.getElementById('micHint').innerText = '正在录音…说完点一下结束';
       startRecognizer();
-
       clearTimeout(stopTimer);
       stopTimer = setTimeout(() => { if (isRecording) finishRecording(); }, 15000);
     }
@@ -431,12 +428,7 @@
       isRecording = false;
       document.getElementById('micBtn').classList.remove('recording');
       document.getElementById('micBtnText').innerText = '点击开始说';
-
-      if (recognition) {
-        try { recognition.stop(); } catch (_) {}
-        recognition = null;
-      }
-
+      if (recognition) { try { recognition.stop(); } catch (_) {} recognition = null; }
       const finalize = () => {
         if (audioChunks.length > 0) {
           const blob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -448,20 +440,17 @@
           evaluateSpeech(text);
         } else {
           document.getElementById('resultCard').classList.remove('hidden');
-          document.getElementById('spokenOutput').innerText = '（语音识别未返回文字，请点上方播放回听你的录音，或在下方手动输入后点“立即评判”）';
+          document.getElementById('spokenOutput').innerText = '（浏览器未吐出文字，可回听上方录音，或粘贴豆包转写后点“立即打分”）';
           document.getElementById('scoreBadge').innerText = '未识别';
           document.getElementById('scoreBadge').className = 'score-badge score-low';
-          document.getElementById('scoreComment').innerText = '可能是网络/代理挡住了浏览器语音识别，但你的录音已保留。';
+          document.getElementById('scoreComment').innerText = '建议用豆包快转后粘贴到下方“立即打分”。';
           document.getElementById('wordDiff').innerHTML = '';
         }
       };
-
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.onstop = () => setTimeout(finalize, 250);
         mediaRecorder.stop();
-      } else {
-        setTimeout(finalize, 350);
-      }
+      } else { setTimeout(finalize, 300); }
     }
 
     function switchMode(mode) {
@@ -500,9 +489,7 @@
       document.getElementById('targetZhDisplay').innerText = '中文意思：' + s.zh;
     }
 
-    function toggleEditTarget() {
-      document.getElementById('editTargetArea').classList.toggle('hidden');
-    }
+    function toggleEditTarget() { document.getElementById('editTargetArea').classList.toggle('hidden'); }
 
     function syncTargetDisplay() {
       const v = document.getElementById('targetInput').value.trim();
@@ -522,14 +509,36 @@
       return /[.?!]$/.test(c) ? c : c + '.';
     }
 
+    function lcsMatchedIndices(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const matched = new Set();
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (a[i] === b[j]) { matched.add(i); i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+        else j++;
+      }
+      return { count: dp[0][0], matched };
+    }
+
     function evaluateSpeech(spokenRaw) {
       if (!spokenRaw) return;
       document.getElementById('resultCard').classList.remove('hidden');
+      document.getElementById('scoreBlock').classList.remove('hidden');
       lastSpoken = spokenRaw;
       document.getElementById('spokenOutput').innerText = spokenRaw;
 
+      const sWords = normalizeWords(spokenRaw);
+      const diffEl = document.getElementById('wordDiff');
+      diffEl.innerHTML = '';
+
       if (currentMode === 'repeat') {
-        document.getElementById('scoreBlock').classList.remove('hidden');
         const targetRaw = document.getElementById('targetInput').value.trim();
         lastStandard = targetRaw;
         document.getElementById('standardOutput').innerText = targetRaw;
@@ -537,55 +546,60 @@
         document.getElementById('meaningOutput').innerText = f ? ('中文意思：' + f.zh) : '中文意思：自定义跟读句';
 
         const tWords = normalizeWords(targetRaw);
-        const sWords = normalizeWords(spokenRaw);
-        const sSet = new Set(sWords);
-        const tSet = new Set(tWords);
-        let matched = 0;
-        const diffEl = document.getElementById('wordDiff');
-        diffEl.innerHTML = '';
+        const { count, matched } = lcsMatchedIndices(tWords, sWords);
+        const denom = Math.max(tWords.length, sWords.length, 1);
+        const score = Math.round((count / denom) * 100);
+        lastScore = score;
 
-        tWords.forEach(w => {
+        tWords.forEach((w, idx) => {
           const span = document.createElement('span');
           span.innerText = w;
-          if (sSet.has(w)) { matched++; span.className = 'word-pill word-ok'; }
-          else { span.className = 'word-pill word-miss'; }
+          span.className = 'word-pill ' + (matched.has(idx) ? 'word-ok' : 'word-miss');
           diffEl.appendChild(span);
         });
-        sWords.forEach(w => {
-          if (!tSet.has(w)) {
-            const span = document.createElement('span');
-            span.innerText = w;
-            span.className = 'word-pill word-extra';
-            diffEl.appendChild(span);
-          }
-        });
-        const score = tWords.length ? Math.round((matched / tWords.length) * 100) : 0;
-        lastScore = score;
+
         const badge = document.getElementById('scoreBadge');
         badge.innerText = score + ' / 100';
         badge.className = 'score-badge ' + (score >= 85 ? 'score-high' : score >= 60 ? 'score-mid' : 'score-low');
         document.getElementById('scoreComment').innerText =
-          score >= 85 ? '发音清晰，基本能直接听懂。' : score >= 60 ? '大致能懂，红线词建议慢速再练。' : '偏差较大，建议切 0.85x 逐词跟读。';
+          score >= 85 ? '词序与完整度很高，客户基本能直接听懂。' : score >= 60 ? '有漏词或语序偏差，建议切 0.85x 再练。' : '偏差较大，红线词建议逐词跟读。';
+        saveHistory({ mode: '跟读', score, text: spokenRaw });
       } else {
-        document.getElementById('scoreBlock').classList.add('hidden');
         const cleaned = capitalizeSentence(spokenRaw);
         lastStandard = cleaned;
-        lastScore = null;
+        const hasVerb = /\b(am|is|are|was|were|can|could|will|would|should|have|has|had|do|does|did|send|share|check|use|run|need|want|make|get|go)\b/i.test(cleaned);
+        const score = Math.min(98, Math.max(55, (sWords.length >= 3 ? 82 : 68) + (hasVerb ? 10 : 0) + (/[.?!]$/.test(cleaned) ? 4 : 0)));
+        lastScore = score;
         document.getElementById('standardOutput').innerText = cleaned;
-        document.getElementById('meaningOutput').innerText = '已整理规范书写；点下方复制可发给智能体核对中文意思与音标。';
+        document.getElementById('meaningOutput').innerText = '已整理规范英文书写；点下方复制可发给智能体核对中文意思与音标。';
+        const badge = document.getElementById('scoreBadge');
+        badge.innerText = score + ' / 100';
+        badge.className = 'score-badge ' + (score >= 85 ? 'score-high' : 'score-mid');
+        document.getElementById('scoreComment').innerText = '自由说结构参考分（非声学打分）；如需音标级纠错请点下方复制。';
+        saveHistory({ mode: '自由说', score, text: cleaned });
       }
     }
 
+    function saveHistory(item) {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      list.unshift({ ...item, time: new Date().toLocaleTimeString().slice(0, 5) });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 8)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const box = document.getElementById('historyList');
+      if (!list.length) { box.innerHTML = '<div class="tip-note">暂无记录</div>'; return; }
+      box.innerHTML = list.map(r => `<div class="history-row"><span><b>[${r.mode}]</b> ${r.text}</span><span style="white-space:nowrap;color:#0f6b58;font-weight:700;">${r.score}分 · ${r.time}</span></div>`).join('');
+    }
+
+    function clearHistory() { localStorage.removeItem(STORAGE_KEY); renderHistory(); }
+
     function copyDiagnosis() {
       const msg = currentMode === 'repeat'
-        ? `【复读纠音】
-目标句：${lastStandard}
-识别：${lastSpoken}
-得分：${lastScore}/100
-只告诉我意思、读歪点、怎么改。`
-        : `【自由说纠音】
-转写：${lastSpoken}
-只告诉我：1.意思 2.完整书写 3.关键发音提示。`;
+        ? `【复读纠音】\n目标句：${lastStandard}\n识别：${lastSpoken}\n参考分：${lastScore}/100\n只告诉我意思、读歪点、怎么改。`
+        : `【自由说纠音】\n转写：${lastSpoken}\n规范书写：${lastStandard}\n参考分：${lastScore}/100\n只告诉我：1.意思 2.完整书写 3.关键发音提示。`;
       navigator.clipboard.writeText(msg).then(() => {
         const t = document.getElementById('copyToast');
         t.style.display = 'inline';
